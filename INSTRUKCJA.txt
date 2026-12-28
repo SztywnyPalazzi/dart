@@ -19,6 +19,6 @@ Wskazówki
 - Na telefonie może być potrzebna wersja na komputer (menu Chrome >
   Wersja na komputer), jeśli nie widać opcji z kroków 4 i 5.
 - Strona jest publiczna, ale imiona i wyniki zostają tylko w telefonie.
-- Wyczyszczenie danych Chrome usuwa zapisaną grę.
+- Wyczyszczenie danych Chrome usuwa zapisaną grę i historię meczów.
 - Aktualizacja: wgraj nowe pliki tak jak w kroku 4. Nowa wersja pojawi się
   po drugim uruchomieniu aplikacji z internetem.
