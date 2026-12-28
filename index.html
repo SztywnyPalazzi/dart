@@ -96,13 +96,14 @@ button.main:hover:not(:disabled){background:#fff0c9}
 header{max-width:1180px;margin:auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
 h1{font-size:28px}
 .nav{display:flex;gap:8px;flex:none}
-@media(max-width:420px){h1{font-size:22px}.nav button{padding:0 12px}}
+#setBtn{display:grid;place-items:center;width:46px;padding:0}
+@media(max-width:420px){h1{font-size:20px}.nav{gap:6px}.nav button{padding:0 10px}#setBtn{padding:0}}
 header button{background:var(--deep)}
 main{max-width:1180px;margin:auto;padding:0 16px 32px;display:grid;gap:14px 28px;grid-template-columns:minmax(0,1fr)}
 .slate{background:var(--slate);border-radius:12px;padding:16px}
 @media(min-width:820px){main{grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);grid-template-rows:auto 1fr}#boardBox{grid-column:1;grid-row:1/3}#setup{grid-column:2;grid-row:1/3;align-self:start}#turn,#list{grid-column:2}}
 </style>
-<header><h1>Licznik do darta</h1><div class="nav"><button id="logBtn">Historia</button><button id="newBtn" hidden>Nowa gra</button></div></header>
+<header><h1>Licznik do darta</h1><div class="nav"><button id="logBtn">Historia</button><button id="newBtn" hidden>Nowa gra</button><button id="setBtn" aria-label="Ustawienia" title="Ustawienia"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M10.300 2.500h3.400l.5 2.700 1.900.8 2.300-1.600 2.400 2.400-1.600 2.300.8 1.900 2.700.5v3.400l-2.700.5-.8 1.900 1.600 2.300-2.400 2.400-2.300-1.600-1.900.8-.5 2.700h-3.400l-.5-2.700-1.900-.8-2.300 1.600-2.400-2.400 1.600-2.300-.8-1.900-2.700-.5v-3.400l2.700-.5.8-1.900-1.600-2.300 2.400-2.400 2.300 1.600 1.900-.8z" transform="translate(1.200 .6) scale(.9)"/><circle cx="12" cy="12" r="3.200"/></svg></button></div></header>
 <main>
 
 <style>
@@ -170,7 +171,6 @@ legend,label{padding:0;margin-bottom:6px;font-weight:600}
   <svg id="loupe" viewBox="-40 -40 80 80" aria-hidden="true" hidden><use href="#face"/><use href="#hl"/><circle id="dot" r="2.5" fill="#fff" stroke="#000"/></svg>
   <div id="aim" class="num" aria-live="polite"></div>
   <div class="acts" id="acts" hidden><button id="miss">Pudło</button><button id="undo">Cofnij rzut</button></div>
-  <div class="acts" id="fxBtns"><button id="snd"></button><button id="vib"></button></div>
 </section>
 
 <style>
@@ -212,6 +212,24 @@ legend,label{padding:0;margin-bottom:6px;font-weight:600}
 .g .w{color:var(--cream);font-weight:600}
 #more,#wipe{width:100%;margin-top:14px}
 </style>
+<style>
+#set{width:min(400px,calc(100% - 32px));padding:16px;border:0;border-radius:12px;background:var(--slate);color:var(--chalk)}
+#set::backdrop{background:rgb(20 4 8/.7)}
+#set h2{font-size:28px;margin-bottom:8px}
+#set [role=switch]{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;padding:0;border-radius:0;border-bottom:1px solid var(--line);background:none;text-align:left}
+#set i{flex:none;width:52px;height:30px;padding:3px;border-radius:15px;background:#5a605e}
+#set i::before{content:"";display:block;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+#set [aria-checked=true] i{background:var(--green)}
+#set [aria-checked=true] i::before{transform:translateX(22px)}
+#setX{width:100%;margin-top:16px}
+</style>
+<dialog id="set" aria-labelledby="setT">
+  <h2 id="setT">Ustawienia</h2>
+  <button id="snd" role="switch"><span>Dźwięki</span><i></i></button>
+  <button id="vib" role="switch"><span>Wibracje</span><i></i></button>
+  <button id="setX" class="main">Gotowe</button>
+</dialog>
+
 <dialog id="log" aria-labelledby="logT">
   <div class="top"><h2 id="logT">Historia meczów</h2><button id="logX">Zamknij</button></div>
   <p id="logNone">Nie ma jeszcze żadnego zakończonego meczu. Każdy mecz zapisze się tu sam po ostatnim rzucie.</p>
@@ -357,7 +375,7 @@ const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.
 const toss=([x,y],s)=>at(x+s*gauss(),y+s*gauss());
 function botThrow(){
   if(!live()||human())return;
-  if($('log').open){timer=setTimeout(botThrow,700);return}
+  if($('log').open||$('set').open){timer=setTimeout(botThrow,700);return}
   const p=m.ps[m.cur],a=p.bot;
   const s=m.mode==='x01'?steer(base(p.s>120?'high':(m.dbl?'d':'s')+m.start,a),a,p.pts,p.thrown):m.mode==='high'?steer(base('high',a),a,p.pts,p.thrown):base('d501',a);
   const h=toss(aimFor(p),s);
@@ -517,7 +535,7 @@ function draw(){
   if($('names').children.length!==cfg.n)$('names').innerHTML=Array.from({length:cfg.n},(_,i)=>{const b=cfg.bots[i]||'';
     return`<div class="who"><input id="name${i}" data-f="names" data-i="${i}" maxlength="18" autocomplete="off" aria-label="Imię gracza ${i+1}" placeholder="${defName(i)}" value="${esc(cfg.names[i]||'')}"><select id="bot${i}" data-f="bots" data-i="${i}" aria-label="Kto gra jako gracz ${i+1}">${[['','Człowiek'],['1','Bot 1: początkujący'],['2','Bot 2: amator'],['3','Bot 3: średni'],['4','Bot 4: dobry'],['5','Bot 5: mistrz'],['avg','Bot: własna średnia']].map(([v,t])=>`<option value="${v}"${v===b?' selected':''}>${t}</option>`).join('')}</select>${b==='avg'?`<input class="avg" id="avg${i}" data-f="avgs" data-i="${i}" type="number" inputmode="numeric" min="10" max="120" aria-label="Średnia bota ${i+1}" value="${botAvg(i)}">`:''}</div>`}).join('');
   $('botNote').hidden=!cfg.bots.slice(0,cfg.n).some(Boolean);
-  for(const[i,t]of[['snd','Dźwięki'],['vib','Wibracje']]){$(i).textContent=`${t}: ${cfg[i]?'wł.':'wył.'}`;$(i).setAttribute('aria-pressed',!!cfg[i])}
+  for(const i of['snd','vib'])$(i).setAttribute('aria-checked',!!cfg[i]);
   $('vib').hidden=!navigator.vibrate;
   let pins=[];
   if(m&&!setup){
@@ -557,11 +575,15 @@ $('miss').onclick=()=>{if(human())hit({t:'0',v:0})};
 $('undo').onclick=undo;
 // po włączeniu od razu słychać lub czuć próbkę; reszty widoku nie trzeba rysować od nowa, żeby nie przerywać bota
 for(const i of['snd','vib'])$(i).onclick=()=>{cfg[i]=cfg[i]?0:1;
-  $(i).textContent=$(i).textContent.replace(/: .*/,cfg[i]?': wł.':': wył.');$(i).setAttribute('aria-pressed',!!cfg[i]);save();
+  $(i).setAttribute('aria-checked',!!cfg[i]);save();
   if(!cfg[i]){if(i==='vib')navigator.vibrate?.(0);return}
   if(i==='snd'){wake();if(ac)FX.tri[0]()}else navigator.vibrate?.(FX.tri[1])};
 $('logBtn').onclick=()=>{page=20;drawLog();$('log').showModal();$('log').scrollTop=0};
 $('logX').onclick=()=>$('log').close();
+$('setBtn').onclick=()=>$('set').showModal();
+$('setX').onclick=()=>$('set').close();
+// dotknięcie tła też zamyka ustawienia
+$('set').onclick=e=>{const r=$('set').getBoundingClientRect();if(e.target===$('set')&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))$('set').close()};
 $('more').onclick=()=>{page+=20;drawLog()};
 $('wipe').onclick=e=>{if(sure(e.currentTarget)){putLog([]);drawLog()}};
 $('games').onclick=e=>{const b=e.target.closest('[data-del]');if(b&&sure(b)){putLog(getLog().filter(r=>r.id!==b.dataset.del));drawLog()}};

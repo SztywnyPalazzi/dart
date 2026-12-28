@@ -22,7 +22,7 @@ Licznik punktów do darta na telefon i komputer. Trafienia zaznaczasz na narysow
 - Podpowiedzi zakończeń w X01 i podświetlanie pól, w które warto celować.
 - Cofanie rzutów.
 - Historia meczów i statystyki graczy.
-- Dźwięki i wibracje, które można osobno wyłączyć przyciskami pod tarczą.
+- Dźwięki i wibracje, które można osobno wyłączyć w ustawieniach (zębatka u góry).
 
 Pierścienie podwójne i potrójne są celowo szersze niż na prawdziwej tarczy, żeby łatwiej było trafić w nie palcem.
 
