@@ -170,6 +170,7 @@ legend,label{padding:0;margin-bottom:6px;font-weight:600}
   <svg id="loupe" viewBox="-40 -40 80 80" aria-hidden="true" hidden><use href="#face"/><use href="#hl"/><circle id="dot" r="2.5" fill="#fff" stroke="#000"/></svg>
   <div id="aim" class="num" aria-live="polite"></div>
   <div class="acts" id="acts" hidden><button id="miss">Pudło</button><button id="undo">Cofnij rzut</button></div>
+  <div class="acts" id="fxBtns"><button id="snd"></button><button id="vib"></button></div>
 </section>
 
 <style>
@@ -245,7 +246,7 @@ const SEQ={num:[...NUM].sort((a,b)=>a-b),cw:NUM,ccw:[20,...NUM.slice(1).reverse(
 const clk=(x,s)=>s>20?25:SEQ[x.order||'num'][s-1];
 const TXT={order:v=>SEQ[v].slice(0,4).join(', ')+'…',mode:v=>MODES[v].t,dbl:v=>v?'Podwójnym polem':'Dowolnym polem',zone:v=>v?'Tylko podwójne':'Całe pole'};
 const CR=[20,19,18,17,16,15,25];
-let cfg={mode:'x01',n:2,start:501,dbl:1,order:'num',rounds:8,zone:0,legs:1,names:[],bots:[],avgs:[]}, m=null, hist=[], setup=true, note='', aim=null;
+let cfg={mode:'x01',n:2,start:501,dbl:1,order:'num',rounds:8,zone:0,legs:1,names:[],bots:[],avgs:[],snd:1,vib:1}, m=null, hist=[], setup=true, note='', aim=null;
 
 /* tarcza */
 const pt=(r,a)=>[r*Math.sin(a),-(r*Math.cos(a))].map(v=>v.toFixed(2)).join(' ');
@@ -289,6 +290,34 @@ function checkout(s,n,dbl){
     return memo[k]=b};
   const r=go(s,n);if(!r)return'';
   const l=[...r.l],f=l.pop();return[...l.sort((a,b)=>(b[0]==='T')-(a[0]==='T')),f].join('  ');
+}
+
+/* dźwięki (tworzone w przeglądarce, bez plików) i wibracje */
+let ac=null;
+// przeglądarka pozwala włączyć dźwięk dopiero po dotknięciu strony
+const wake=()=>{if(!cfg.snd)return;try{ac||=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}};
+for(const t of['pointerup','keydown'])addEventListener(t,wake,true);
+// ton: częstotliwość, początek, długość, głośność, kształt fali, częstotliwość końcowa
+function tone(f,at,len,vol,type='triangle',to=f){
+  const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len);
+}
+const thud=()=>{tone(190,0,.12,.7,'sine',55);tone(900,0,.03,.25,'square',200)};
+const tune=(l,step)=>l.forEach((f,i)=>tone(f,.1+i*step,i===l.length-1?.5:.18,.3));
+const FX={
+  miss:[()=>tone(110,0,.16,.5,'sine',60),15],
+  hit:[thud,30],
+  dbl:[()=>{thud();tone(660,.05,.14,.25)},[30,40,30]],
+  tri:[()=>{thud();tone(660,.05,.1,.25);tone(990,.14,.16,.25)},[30,40,30,40,30]],
+  bust:[()=>{thud();tone(300,.1,.45,.3,'sawtooth',90)},250],
+  max:[()=>{thud();tune([523,659,784,1047],.09)},[60,40,60,40,120]],
+  leg:[()=>{thud();tune([523,659,784],.13)},[80,60,160]],
+  match:[()=>{thud();tune([523,523,659,784,659,1047],.14)},[100,60,100,60,300]]};
+function fx(kind,buzz){
+  if(cfg.snd&&ac)try{FX[kind][0]()}catch{}
+  if(cfg.vib&&buzz)try{navigator.vibrate?.(FX[kind][1])}catch{}
 }
 
 /* bot: celuje w sensowne pole, a rozrzut rzutek dobiera do zadanej średniej */
@@ -393,7 +422,7 @@ const PLAY={
 function hit(h,x,y){
   if(!live())return;
   hist.push(JSON.stringify(m));if(hist.length>400)hist.shift();
-  const p=m.ps[m.cur],d={...h,x,y};note='';
+  const p=m.ps[m.cur],d={...h,x,y},won=m.ps.reduce((a,q)=>a+q.legs,0);note='';
   m.darts.push(d);p.thrown++;if(!p.bot)m.hum=(m.hum||0)+1;
   const res=PLAY[m.mode](p,d,...field(d.t)), sum=total(), txt=m.darts.map(d=>d.t).join(', ');
   p.last=txt+(pointy()?' = '+sum:'');
@@ -409,6 +438,9 @@ function hit(h,x,y){
       else win(m.ps.indexOf(best[0]),`${best[0].name}: ${top} pkt. `);
     }else{if(pointy())note=`${p.name}: ${sum} pkt.`;next()}
   }
+  const k=field(d.t)[1];
+  // rzuty bota słychać, ale telefon przy nich nie wibruje
+  fx(m.won?'match':m.ps.reduce((a,q)=>a+q.legs,0)>won?'leg':res==='bust'?'bust':sum===180&&(m.mode==='x01'||m.mode==='high')?'max':['miss','hit','dbl','tri'][k],!p.bot);
   draw();
 }
 // cofa do ostatniego rzutu człowieka, razem z późniejszymi rzutami botów
@@ -485,6 +517,8 @@ function draw(){
   if($('names').children.length!==cfg.n)$('names').innerHTML=Array.from({length:cfg.n},(_,i)=>{const b=cfg.bots[i]||'';
     return`<div class="who"><input id="name${i}" data-f="names" data-i="${i}" maxlength="18" autocomplete="off" aria-label="Imię gracza ${i+1}" placeholder="${defName(i)}" value="${esc(cfg.names[i]||'')}"><select id="bot${i}" data-f="bots" data-i="${i}" aria-label="Kto gra jako gracz ${i+1}">${[['','Człowiek'],['1','Bot 1: początkujący'],['2','Bot 2: amator'],['3','Bot 3: średni'],['4','Bot 4: dobry'],['5','Bot 5: mistrz'],['avg','Bot: własna średnia']].map(([v,t])=>`<option value="${v}"${v===b?' selected':''}>${t}</option>`).join('')}</select>${b==='avg'?`<input class="avg" id="avg${i}" data-f="avgs" data-i="${i}" type="number" inputmode="numeric" min="10" max="120" aria-label="Średnia bota ${i+1}" value="${botAvg(i)}">`:''}</div>`}).join('');
   $('botNote').hidden=!cfg.bots.slice(0,cfg.n).some(Boolean);
+  for(const[i,t]of[['snd','Dźwięki'],['vib','Wibracje']]){$(i).textContent=`${t}: ${cfg[i]?'wł.':'wył.'}`;$(i).setAttribute('aria-pressed',!!cfg[i])}
+  $('vib').hidden=!navigator.vibrate;
   let pins=[];
   if(m&&!setup){
     const p=m.ps[m.cur];
@@ -521,6 +555,11 @@ B.addEventListener('keydown',e=>{
   show(aim?{i:(a.i+d[0])%20,g:Math.max(0,Math.min(6,a.g+d[1]))}:a)});
 $('miss').onclick=()=>{if(human())hit({t:'0',v:0})};
 $('undo').onclick=undo;
+// po włączeniu od razu słychać lub czuć próbkę; reszty widoku nie trzeba rysować od nowa, żeby nie przerywać bota
+for(const i of['snd','vib'])$(i).onclick=()=>{cfg[i]=cfg[i]?0:1;
+  $(i).textContent=$(i).textContent.replace(/: .*/,cfg[i]?': wł.':': wył.');$(i).setAttribute('aria-pressed',!!cfg[i]);save();
+  if(!cfg[i]){if(i==='vib')navigator.vibrate?.(0);return}
+  if(i==='snd'){wake();if(ac)FX.tri[0]()}else navigator.vibrate?.(FX.tri[1])};
 $('logBtn').onclick=()=>{page=20;drawLog();$('log').showModal();$('log').scrollTop=0};
 $('logX').onclick=()=>$('log').close();
 $('more').onclick=()=>{page+=20;drawLog()};
