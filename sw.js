@@ -9,7 +9,9 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
-  const key = r.mode === 'navigate' ? './' : r;
+  // tylko adres aplikacji to strona startowa; otwarta osobno ikona czy inny plik nie może jej zastąpić
+  const home = new URL('./', location).pathname, path = new URL(r.url).pathname;
+  const key = path === home || path === home + 'index.html' ? './' : r;
   const fresh = fetch(r).then(async res => {
     if (res.ok) await (await caches.open(CACHE)).put(key, res.clone());
     return res;

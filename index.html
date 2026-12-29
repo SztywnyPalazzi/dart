@@ -98,6 +98,7 @@ h1{font-size:28px}
 .nav{display:flex;gap:8px;flex:none}
 #setBtn{display:grid;place-items:center;width:46px;padding:0}
 @media(max-width:420px){h1{font-size:20px}.nav{gap:6px}.nav button{padding:0 10px}#setBtn{padding:0}}
+@media(max-width:350px){header{gap:8px}h1{font-size:17px}.nav{gap:4px}.nav button{padding:0 8px}#setBtn{padding:0}}
 header button{background:var(--deep)}
 main{max-width:1180px;margin:auto;padding:0 16px 32px;display:grid;gap:14px 28px;grid-template-columns:minmax(0,1fr)}
 .slate{background:var(--slate);border-radius:12px;padding:16px}
@@ -568,7 +569,7 @@ B.addEventListener('pointercancel',()=>{down=false;show(null)});
 B.addEventListener('pointerleave',()=>{if(!down)show(null)});
 B.addEventListener('keydown',e=>{
   if(!human())return;const a=aim||{i:0,g:4},k=e.key;
-  if(k==='Enter'||k===' '){e.preventDefault();if(aim){const r=a.g?a.g===6?209:(R[a.g]+R[a.g+1])/2:0,t=a.i*Math.PI/10;hit(make(a.i,a.g),r*Math.sin(t),-(r*Math.cos(t)));if(human())show(a)}return}
+  if(k==='Enter'||k===' '){e.preventDefault();if(aim&&!e.repeat){const r=a.g?a.g===6?209:(R[a.g]+R[a.g+1])/2:0,t=a.i*Math.PI/10;hit(make(a.i,a.g),r*Math.sin(t),-(r*Math.cos(t)));if(human())show(a)}return}
   const d={ArrowLeft:[19,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[k];if(!d)return;e.preventDefault();
   show(aim?{i:(a.i+d[0])%20,g:Math.max(0,Math.min(6,a.g+d[1]))}:a)});
 $('miss').onclick=()=>{if(human())hit({t:'0',v:0})};
