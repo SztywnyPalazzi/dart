@@ -153,7 +153,7 @@ legend,label{padding:0;margin-bottom:6px;font-weight:600}
   <div><h2 id="who"></h2><div id="msg" role="status"></div></div>
   <div id="big"><div id="left" class="num"></div><small id="lab"></small></div>
   <div id="slots" class="num"></div>
-  <div id="over" hidden><button class="main" id="again">Rewanż</button></div>
+  <div id="over" hidden><button class="main" id="again">Rewanż</button><button id="overStats">Statystyki</button></div>
 </section>
 
 <style>
@@ -212,6 +212,28 @@ legend,label{padding:0;margin-bottom:6px;font-weight:600}
 .g ul{list-style:none;margin:4px 0 0;padding:0;overflow-wrap:anywhere}
 .g .w{color:var(--cream);font-weight:600}
 #more,#wipe{width:100%;margin-top:14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tabs button[aria-pressed=true]{background:var(--cream);color:#2a1a08}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:16px}
+.pick label{display:grid;gap:6px;margin:0;font-size:14px}
+.pick select{width:100%;height:46px;padding:0 10px;border:1px solid #6d7371;border-radius:8px;background:#0f1010;color:var(--chalk);font:600 16px/1.2 Barlow,system-ui,sans-serif}
+#tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px;margin:16px 0 0}
+#tiles div{display:flex;flex-direction:column}
+#tiles dt{font-size:14px;line-height:1.2;color:var(--dim)}
+#tiles dd{order:-1;margin:0;font-size:28px;white-space:nowrap}
+@media(max-width:480px){#tiles dd{font-size:24px}#tiles dt{font-size:13px}}
+#heat{display:block;width:min(100%,440px);margin:0 auto;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#heat text{font:700 25px "Barlow Condensed","Arial Narrow",sans-serif;fill:var(--chalk);text-anchor:middle;dominant-baseline:central}
+#heatOn{fill:none;stroke:#fff;stroke-width:4;pointer-events:none}
+#heatSay{min-height:24px;margin:8px 0 0;text-align:center;font-weight:600}
+#scale{display:grid;grid-template-columns:auto minmax(0,200px) auto;gap:8px;align-items:center;justify-content:center;margin-top:6px;font-size:14px;color:var(--dim)}
+#scale i{height:12px;border-radius:6px}
+#fields summary{min-height:46px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+#fields summary::after{content:"\25BE";margin-left:8px}
+#fields[open] summary::after{content:"\25B4"}
+#stats button{min-height:0;padding:4px 0;background:none;text-align:left;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+#over{gap:8px;grid-template-columns:1fr 1fr}
+#over:not([hidden]){display:grid}
 </style>
 <style>
 #set{width:min(400px,calc(100% - 32px));padding:16px;border:0;border-radius:12px;background:var(--slate);color:var(--chalk)}
@@ -232,12 +254,25 @@ legend,label{padding:0;margin-bottom:6px;font-weight:600}
 </dialog>
 
 <dialog id="log" aria-labelledby="logT">
-  <div class="top"><h2 id="logT">Historia meczów</h2><button id="logX">Zamknij</button></div>
-  <p id="logNone">Nie ma jeszcze żadnego zakończonego meczu. Każdy mecz zapisze się tu sam po ostatnim rzucie.</p>
-  <div id="logAll">
-    <h3>Statystyki graczy</h3>
+  <div class="top"><h2 id="logT">Historia</h2><button id="logX">Zamknij</button></div>
+  <p id="logNone">Nie ma jeszcze żadnego zakończonego meczu. Mecze i statystyki graczy zapiszą się tu same po ostatnim rzucie.</p>
+  <div id="logTabs" class="tabs"><button data-tab="games">Mecze</button><button data-tab="stats">Statystyki</button></div>
+  <div id="tabStats">
+    <div class="pick"><label>Gracz<select id="selWho"></select></label><label>Gra<select id="selMode"></select></label></div>
+    <dl id="tiles"></dl>
+    <h3>Najczęściej trafiane pola</h3>
+    <div id="heatBox">
+      <svg id="heat" viewBox="-230 -230 460 460" role="img"><g id="heatFace"></g><path id="heatOn"/></svg>
+      <p id="heatSay" aria-live="polite"></p>
+      <div id="scale"><span>1</span><i></i><span id="scaleMax"></span></div>
+      <details id="fields"><summary>Lista wszystkich pól</summary><table><thead><tr><th>Pole</th><th>Trafienia</th><th>Udział</th></tr></thead><tbody id="fieldRows"></tbody></table></details>
+    </div>
+    <p class="note" id="heatNote"></p>
+    <h3>Porównanie graczy we wszystkich grach</h3>
     <table><thead><tr><th>Gracz</th><th>Wygrane</th><th>Średnia X01</th><th>Najlepsza tura</th><th>180</th></tr></thead><tbody id="stats"></tbody></table>
     <p class="note">Gracze są rozpoznawani po imieniu. Gry w pojedynkę nie liczą się do wygranych. Najlepsza tura i 180 pochodzą z X01 i gry na punkty.</p>
+  </div>
+  <div id="tabGames">
     <h3 id="count"></h3>
     <div id="games"></div>
     <button id="more">Pokaż starsze</button>
@@ -265,7 +300,7 @@ const SEQ={num:[...NUM].sort((a,b)=>a-b),cw:NUM,ccw:[20,...NUM.slice(1).reverse(
 const clk=(x,s)=>s>20?25:SEQ[x.order||'num'][s-1];
 const TXT={order:v=>SEQ[v].slice(0,4).join(', ')+'…',mode:v=>MODES[v].t,dbl:v=>v?'Podwójnym polem':'Dowolnym polem',zone:v=>v?'Tylko podwójne':'Całe pole'};
 const CR=[20,19,18,17,16,15,25];
-let cfg={mode:'x01',n:2,start:501,dbl:1,order:'num',rounds:8,zone:0,legs:1,names:[],bots:[],avgs:[],snd:1,vib:1}, m=null, hist=[], setup=true, note='', aim=null;
+let cfg={mode:'x01',n:2,start:501,dbl:1,order:'num',rounds:8,zone:0,legs:1,names:[],bots:[],avgs:[],snd:1,vib:1}, m=null, hist=[], thr=[], setup=true, note='', aim=null;
 
 /* tarcza */
 const pt=(r,a)=>[r*Math.sin(a),-(r*Math.cos(a))].map(v=>v.toFixed(2)).join(' ');
@@ -443,6 +478,7 @@ function hit(h,x,y){
   hist.push(JSON.stringify(m));if(hist.length>400)hist.shift();
   const p=m.ps[m.cur],d={...h,x,y},won=m.ps.reduce((a,q)=>a+q.legs,0);note='';
   m.darts.push(d);p.thrown++;if(!p.bot)m.hum=(m.hum||0)+1;
+  thr.push(m.cur*100+(x==null?0:codeAt(x,y)));
   const res=PLAY[m.mode](p,d,...field(d.t)), sum=total(), txt=m.darts.map(d=>d.t).join(', ');
   p.last=txt+(pointy()?' = '+sum:'');
   if((m.mode==='x01'||m.mode==='high')&&res!=='bust'&&(res==='win'||m.darts.length===3)){p.top=Math.max(p.top||0,sum);if(sum===180)p.max=(p.max||0)+1}
@@ -465,35 +501,98 @@ function hit(h,x,y){
 // cofa do ostatniego rzutu człowieka, razem z późniejszymi rzutami botów
 const canUndo=()=>hist.length>0&&(m.hum>0||!m.ps.some(p=>p.bot));
 function undo(){if(!canUndo())return;if(m.won)putLog(getLog().filter(r=>r.id!==m.id));
-  do m=norm(JSON.parse(hist.pop()));while(hist.length&&m.ps[m.cur].bot);note='Cofnięto rzut.';draw()}
+  do m=norm(JSON.parse(hist.pop()));while(hist.length&&m.ps[m.cur].bot);fitThr();note='Cofnięto rzut.';draw()}
 
 /* historia: osobny zapis, najnowszy mecz pierwszy */
 const LOG='dart-historia';
 let page=20;
 const getLog=()=>{try{const l=JSON.parse(localStorage.getItem(LOG));return Array.isArray(l)?l:[]}catch{return[]}};
-const putLog=l=>{try{localStorage.setItem(LOG,JSON.stringify(l.slice(0,1000)))}catch{}};
+// gdy brakuje miejsca, najstarsze mecze tracą zapis pól, ale zostają w historii
+const putLog=l=>{for(const keep of[1000,300,50,0])try{
+  localStorage.setItem(LOG,JSON.stringify(l.slice(0,1000).map((r,i)=>i<keep?r:{...r,ps:r.ps.map(({hits,...q})=>q)})));return}catch{}};
+// Rzuty bieżącego meczu: numer gracza * 100 + kod pola, -1 to rzut z wersji bez zapisu pól.
+// Kody: 0 pudło, 1–20 pojedyncze przy środku, 21–40 potrójne, 41–60 pojedyncze na zewnątrz, 61–80 podwójne, 81 zewnętrzny środek, 82 środek
+const code=(i,g)=>g===6?0:g===0?82:g===1?81:(g-2)*20+NUM[i];
+const codeAt=(x,y)=>{const a=at(x,y);return a?code(a.i,a.g):0};
+const fitThr=()=>{const n=m?m.ps.reduce((a,p)=>a+p.thrown,0):0;while(thr.length<n)thr.push(-1);thr.length=n};
+const hitsOf=i=>{const h={};for(const t of thr)if(t>=0&&Math.floor(t/100)===i)h[t%100]=(h[t%100]||0)+1;return h};
 function record(i){
   m.id||=uid();
   putLog([{id:m.id,at:Date.now(),mode:m.mode,order:m.order,start:m.start,rounds:m.rounds,legs:m.legs,win:i,
-    ps:m.ps.map(p=>({name:p.name,s:p.s,legs:p.legs,pts:p.pts,thrown:p.thrown,top:p.top||0,max:p.max||0}))},...getLog()]);
+    ps:m.ps.map((p,i)=>({name:p.name,bot:p.bot?1:0,s:p.s,legs:p.legs,pts:p.pts,thrown:p.thrown,top:p.top||0,max:p.max||0,hits:hitsOf(i)}))},...getLog()]);
 }
 const avg=(pts,n)=>n?(pts*3/n).toFixed(1).replace('.',','):'–';
 function score(r,q){
   const a=r.legs>1?`legi: ${q.legs}`:r.mode==='x01'?`zostało: ${q.s}`:r.mode==='killer'?`życia: ${q.s}`:r.mode==='clock'?(q.s>21?'ukończony':`cel: ${goal(clk(r,q.s))}`):`punkty: ${q.s}`;
   return a+(r.mode==='x01'?`, średnia ${avg(q.pts,q.thrown)}`:'')+(r.ps.length===1?`, rzuty: ${q.thrown}`:'');
 }
-function drawLog(){
-  const l=getLog(),by=new Map();
-  $('logNone').hidden=l.length>0;$('logAll').hidden=!l.length;
-  for(const r of l)r.ps.forEach((q,i)=>{
-    const k=q.name.toLocaleLowerCase('pl');
-    if(!by.has(k))by.set(k,{name:q.name,n:0,w:0,pts:0,thrown:0,top:0,max:0});
+const keyOf=n=>n.toLocaleLowerCase('pl');
+const isBot=q=>q.bot??/^Bot (poziom|śr\.) /.test(q.name);
+// sumy dla każdego gracza; mode ogranicza je do jednej gry
+function sums(l,mode=''){
+  const by=new Map();
+  for(const r of l)if(!mode||r.mode===mode)r.ps.forEach((q,i)=>{
+    const k=keyOf(q.name);
+    if(!by.has(k))by.set(k,{key:k,name:q.name,bot:isBot(q),n:0,w:0,pts:0,thrown:0,top:0,max:0,all:0,games:new Set(),withHits:new Set(),modes:new Set(),hits:{},seen:0});
     const s=by.get(k);
     if(r.ps.length>1){s.n++;if(i===r.win)s.w++}
-    if(r.mode==='x01'){s.pts+=q.pts;s.thrown+=q.thrown}
-    s.top=Math.max(s.top,q.top);s.max+=q.max;
+    // średnia zawsze dotyczy jednej gry: wybranej albo X01
+    if(r.mode===(mode||'x01')){s.pts+=q.pts;s.thrown+=q.thrown}
+    s.top=Math.max(s.top,q.top);s.max+=q.max;s.all+=q.thrown;s.games.add(r);s.modes.add(r.mode);
+    if(q.hits){s.withHits.add(r);for(const c in q.hits){s.hits[c]=(s.hits[c]||0)+q.hits[c];s.seen+=q.hits[c]}}
   });
-  $('stats').innerHTML=[...by.values()].sort((a,b)=>b.w-a.w||a.n-b.n).map(s=>`<tr><td>${esc(s.name)}</td><td>${s.n?`${s.w} z ${s.n}`:'–'}</td><td>${avg(s.pts,s.thrown)}</td><td>${s.top||'–'}</td><td>${s.max}</td></tr>`).join('');
+  return by;
+}
+
+/* statystyki jednego gracza i tarcza z najczęstszymi trafieniami */
+let tab='games',who='',only='',spotOn=null,heat=null;
+const plural=(n,a,b,c)=>n===1?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c;
+const share=(n,all)=>all?(n*100/all).toFixed(1).replace('.',',')+'%':'–';
+const codeName=c=>{const n=(c-1)%20+1;return c===0?'Pudło':c===82?'Środek (50)':c===81?'Zewnętrzny środek (25)':c>60?`Podwójna ${n}`:c>40?`Pojedyncza ${n}, na zewnątrz`:c>20?`Potrójna ${n}`:`Pojedyncza ${n}, przy środku`};
+const codeShape=c=>c===82?shape(0,0):c===81?shape(0,1):shape(NUM.indexOf((c-1)%20+1),Math.floor((c-1)/20)+2);
+// jeden odcień, od ciemnego (mało) do jasnego (dużo)
+const RAMP=['#654c20','#8a6524','#ba8930','#e0b04c','#ffe08a'];
+const shade=v=>{const x=v*(RAMP.length-1),i=Math.min(RAMP.length-2,Math.floor(x)),h=(s,j)=>parseInt(s.slice(1+2*j,3+2*j),16);
+  return`rgb(${[0,1,2].map(j=>Math.round(h(RAMP[i],j)+(h(RAMP[i+1],j)-h(RAMP[i],j))*(x-i))).join(' ')})`};
+function heatPick(c){
+  spotOn=c;$('heatOn').setAttribute('d',c?codeShape(c):'');
+  const n=c==null?0:heat.hits[c]||0;
+  $('heatSay').textContent=c==null?'Dotknij pola, żeby zobaczyć liczbę trafień.':`${codeName(c)}: ${n} ${plural(n,'rzut','rzuty','rzutów')} (${share(n,heat.seen)})`;
+}
+function drawStats(l){
+  const people=[...sums(l).values()].sort((a,b)=>a.bot-b.bot||b.games.size-a.games.size||a.name.localeCompare(b.name,'pl'));
+  const me=people.find(p=>p.key===who)||people[0];who=me.key;
+  if(!me.modes.has(only))only='';
+  const s=heat=sums(l,only).get(who),pc=(a,b)=>{let n=0;for(const c in s.hits)if(+c>=a&&+c<=b)n+=s.hits[c];return share(n,s.seen)};
+  const option=(v,t,on)=>`<option value="${esc(v)}"${on?' selected':''}>${esc(t)}</option>`;
+  $('selWho').innerHTML=people.map(p=>option(p.key,p.name,p.key===who)).join('');
+  $('selMode').innerHTML=option('','Wszystkie',!only)+OPT.mode.filter(k=>me.modes.has(k)).map(k=>option(k,MODES[k].t,k===only)).join('');
+  const points=!only||only==='x01'||only==='high';
+  $('tiles').innerHTML=[['Wygrane',s.n?`${s.w} z ${s.n}`:'–'],['Rzuty',s.all],
+    ...(points?[[only==='high'?'Średnia':'Średnia X01',avg(s.pts,s.thrown)],['Najlepsza tura',s.top||'–'],['180',s.max]]:[]),
+    ['Potrójne',pc(21,40)],['Podwójne',pc(61,80)],['Pudła',pc(0,0)]].map(([t,v])=>`<div><dt>${t}</dt><dd class="num">${v}</dd></div>`).join('');
+  const rows=Object.entries(s.hits).map(([c,n])=>[+c,n]).sort((a,b)=>b[1]-a[1]||b[0]-a[0]),on=rows.filter(r=>r[0]),max=on[0]?.[1]||0;
+  $('heatBox').hidden=!s.seen;
+  $('heatFace').innerHTML=`<circle r="${EDGE}" fill="#0c0d0d"/>`+Array.from({length:82},(_,k)=>k+1).map(c=>{const n=s.hits[c]||0;
+    return`<path d="${codeShape(c)}" fill-rule="evenodd" fill="${n?shade(max>1?(n-1)/(max-1):1):'#202424'}" stroke="#4a504f" stroke-width="1"/>`}).join('')+
+    NUM.map((n,i)=>`<text x="${209*Math.sin(i*Math.PI/10)}" y="${-(209*Math.cos(i*Math.PI/10))}">${n}</text>`).join('');
+  $('heat').setAttribute('aria-label',`Tarcza trafień gracza ${s.name}. Najczęściej: ${on.slice(0,3).map(([c,n])=>`${codeName(c)} (${n})`).join('; ')||'brak trafień'}.`);
+  $('scale').hidden=max<2;$('scaleMax').textContent=max+' '+plural(max,'trafienie','trafienia','trafień');
+  $('scale').children[1].style.background=`linear-gradient(90deg,${RAMP})`;
+  $('fieldRows').innerHTML=rows.map(([c,n])=>`<tr><td>${codeName(c)}</td><td>${n}</td><td>${share(n,s.seen)}</td></tr>`).join('');
+  const all=s.games.size,kept=s.withHits.size;
+  $('heatNote').textContent=!kept?'Te mecze były zagrane, zanim aplikacja zaczęła zapisywać trafione pola. Tarcza pojawi się po następnym zakończonym meczu.':
+    kept<all?`Tarcza i procenty obejmują mecze z zapisanymi polami: ${kept} z ${all}.`:'';
+  $('heatNote').hidden=kept===all;
+  heatPick(on[0]?.[0]??null);
+}
+function drawLog(){
+  const l=getLog(),by=sums(l);
+  $('logNone').hidden=l.length>0;$('logTabs').hidden=!l.length;
+  $('tabGames').hidden=!l.length||tab!=='games';$('tabStats').hidden=!l.length||tab!=='stats';
+  for(const b of $('logTabs').children)b.setAttribute('aria-pressed',b.dataset.tab===tab);
+  if(l.length)drawStats(l);
+  $('stats').innerHTML=[...by.values()].sort((a,b)=>b.w-a.w||a.n-b.n).map(s=>`<tr><td><button data-who="${esc(s.key)}">${esc(s.name)}</button></td><td>${s.n?`${s.w} z ${s.n}`:'–'}</td><td>${avg(s.pts,s.thrown)}</td><td>${s.top||'–'}</td><td>${s.max}</td></tr>`).join('');
   $('count').textContent=`Rozegrane mecze: ${l.length}`;
   $('games').innerHTML=l.slice(0,page).map(r=>`<div class="g"><div><b>${MODES[r.mode].t}${r.mode==='x01'?' od '+r.start:r.mode==='high'?', rundy: '+r.rounds:r.mode==='clock'?' '+TXT.order(r.order||'num'):''}${r.legs>1?`, do ${r.legs} legów`:''}</b><br><small>${new Date(r.at).toLocaleString('pl-PL',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})}</small><ul>${r.ps.map((q,i)=>`<li class="${i===r.win&&r.ps.length>1?'w':''}">${esc(q.name)}${i===r.win&&r.ps.length>1?' wygrywa':''} (${score(r,q)})</li>`).join('')}</ul></div><button data-del="${esc(r.id)}" aria-label="Usuń mecz z historii">Usuń</button></div>`).join('');
   $('more').hidden=l.length<=page;
@@ -524,7 +623,7 @@ function info(q){
   if(m.legs>1)a.push(`Legi ${q.legs} z ${m.legs}`);
   return a.join(' · ')+(q.last?'<br>Ostatnio: '+esc(q.last):'');
 }
-const state=()=>({cfg,m,hist,setup});
+const state=()=>({cfg,m,hist,thr,setup});
 function draw(){
   $('setup').hidden=!setup;$('turn').hidden=$('list').hidden=$('acts').hidden=$('newBtn').hidden=setup;
   $('back').hidden=!m;$('boardBox').classList.toggle('live',!!human());$('board').tabIndex=human()?0:-1;
@@ -579,7 +678,17 @@ for(const i of['snd','vib'])$(i).onclick=()=>{cfg[i]=cfg[i]?0:1;
   $(i).setAttribute('aria-checked',!!cfg[i]);save();
   if(!cfg[i]){if(i==='vib')navigator.vibrate?.(0);return}
   if(i==='snd'){wake();if(ac)FX.tri[0]()}else navigator.vibrate?.(FX.tri[1])};
-$('logBtn').onclick=()=>{page=20;drawLog();$('log').showModal();$('log').scrollTop=0};
+const openLog=()=>{page=20;drawLog();$('log').showModal();$('log').scrollTop=0};
+$('logBtn').onclick=openLog;
+$('overStats').onclick=()=>{const p=m.ps[m.cur].bot?m.ps.find(q=>!q.bot)||m.ps[m.cur]:m.ps[m.cur];tab='stats';who=keyOf(p.name);only='';openLog()};
+$('logTabs').onclick=e=>{const t=e.target.dataset.tab;if(t){tab=t;drawLog();$('log').scrollTop=0}};
+$('selWho').onchange=e=>{who=e.target.value;drawStats(getLog())};
+$('selMode').onchange=e=>{only=e.target.value;drawStats(getLog())};
+$('stats').onclick=e=>{const b=e.target.closest('[data-who]');if(b){who=b.dataset.who;only='';drawStats(getLog());$('log').scrollTop=0;$('selWho').focus({preventScroll:true})}};
+// dotknięcie albo wskazanie myszą pokazuje liczbę trafień w pole
+const heatAt=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('heat').getScreenCTM().inverse()),a=at(p.x,p.y),c=a?code(a.i,a.g):null;if(c!==null&&c!==spotOn)heatPick(c)};
+$('heat').onclick=heatAt;
+$('heat').onpointermove=e=>{if(e.pointerType==='mouse')heatAt(e)};
 $('logX').onclick=()=>$('log').close();
 $('setBtn').onclick=()=>$('set').showModal();
 $('setX').onclick=()=>$('set').close();
@@ -590,9 +699,9 @@ $('wipe').onclick=e=>{if(sure(e.currentTarget)){putLog([]);drawLog()}};
 $('games').onclick=e=>{const b=e.target.closest('[data-del]');if(b&&sure(b)){putLog(getLog().filter(r=>r.id!==b.dataset.del));drawLog()}};
 $('newBtn').onclick=()=>{setup=true;draw();scrollTo(0,0)};
 $('back').onclick=()=>{setup=false;draw()};
-const begin=()=>{newMatch();hist=[];note='';setup=false;draw();scrollTo(0,0)};
+const begin=()=>{newMatch();hist=[];thr=[];note='';setup=false;draw();scrollTo(0,0)};
 $('go').onclick=begin;
-$('again').onclick=()=>{const f=(m.first+1)%m.ps.length;m={...m,id:uid(),cur:f,first:f,hum:0,darts:[],prev:[],won:0,ps:m.ps.map(p=>({name:p.name,bot:p.bot,legs:0,pts:0,thrown:0,last:''}))};fresh();hist=[];note='';draw()};
+$('again').onclick=()=>{const f=(m.first+1)%m.ps.length;m={...m,id:uid(),cur:f,first:f,hum:0,darts:[],prev:[],won:0,ps:m.ps.map(p=>({name:p.name,bot:p.bot,legs:0,pts:0,thrown:0,last:''}))};fresh();hist=[];thr=[];note='';draw()};
 document.querySelectorAll('.opts').forEach(o=>o.onclick=e=>{const b=e.target.closest('button');if(b){cfg[o.dataset.k]=OPT[o.dataset.k][b.dataset.i];if(cfg.mode==='killer'&&cfg.n<2)cfg.n=2;draw()}});
 $('names').addEventListener('input',e=>{const{f,i}=e.target.dataset;cfg[f][+i]=e.target.value;
   if(f==='bots'){$('names').innerHTML='';draw();$('bot'+i).focus()}else save()});
@@ -601,7 +710,7 @@ $('names').addEventListener('change',e=>{const{f,i}=e.target.dataset;if(f==='avg
 
 function start(d){
   if(!d?.cfg)try{d=JSON.parse(localStorage.getItem(KEY))}catch{}
-  if(d?.cfg){cfg={...cfg,...d.cfg};m=norm(d.m)||null;hist=d.hist||[];setup=d.setup||!m}
+  if(d?.cfg){cfg={...cfg,...d.cfg};m=norm(d.m)||null;hist=d.hist||[];thr=Array.isArray(d.thr)?d.thr:[];fitThr();setup=d.setup||!m}
   $('names').innerHTML='';draw();
 }
 const hot=window.claude?.hot;
