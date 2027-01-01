@@ -21,7 +21,7 @@ Licznik punktów do darta na telefon i komputer. Trafienia zaznaczasz na narysow
 - Boty na pięciu poziomach trudności albo z własną średnią od 10 do 120.
 - Podpowiedzi zakończeń w X01 i podświetlanie pól, w które warto celować.
 - Cofanie rzutów.
-- Historia meczów.
+- Historia meczów. Każdy mecz można otworzyć i zobaczyć jego przebieg tura po turze oraz statystyki graczy z tego meczu.
 - Statystyki każdego gracza: wygrane, średnia, najlepsza tura, celność i tarcza, na której kolor pokazuje najczęściej trafiane pola. Można je zawęzić do jednej gry.
 - Dźwięki i wibracje, które można osobno wyłączyć w ustawieniach (zębatka u góry).
 

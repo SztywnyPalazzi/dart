@@ -153,7 +153,7 @@ legend,label{padding:0;margin-bottom:6px;font-weight:600}
   <div><h2 id="who"></h2><div id="msg" role="status"></div></div>
   <div id="big"><div id="left" class="num"></div><small id="lab"></small></div>
   <div id="slots" class="num"></div>
-  <div id="over" hidden><button class="main" id="again">Rewanż</button><button id="overStats">Statystyki</button></div>
+  <div id="over" hidden><button class="main" id="again">Rewanż</button><button id="overRun">Przebieg meczu</button><button id="overStats">Statystyki</button></div>
 </section>
 
 <style>
@@ -232,6 +232,28 @@ legend,label{padding:0;margin-bottom:6px;font-weight:600}
 #fields summary::after{content:"\25BE";margin-left:8px}
 #fields[open] summary::after{content:"\25B4"}
 #stats button{min-height:0;padding:4px 0;background:none;text-align:left;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.btns{display:grid;gap:6px}
+.btns button{padding:0 12px}
+#one ul{list-style:none;margin:6px 0 14px;padding:0;overflow-wrap:anywhere}
+#one .w,.run .w td{color:var(--cream)}
+#one li.w{font-weight:600}
+#oneBack{margin:0 0 14px}
+#log #oneT{font-size:20px;margin:0}
+#run h3{margin-bottom:2px}
+#log .run td{border:0;padding:5px 4px;vertical-align:top;font-weight:400}
+#log .run tr.r td{border-top:1px solid var(--line)}
+#log .run :is(th,td):nth-child(-n+3){text-align:left}
+#log .solo :is(th,td):nth-child(3){text-align:right}
+#log .run td:first-child{color:var(--dim);width:1%}
+#log .run th{white-space:nowrap}
+#log .run td:nth-child(2){overflow-wrap:anywhere}
+#log .run:not(.solo) th:nth-child(2){width:27%}
+#log .run td:last-child{font-weight:600}
+.run small{display:block;font-size:13px;line-height:1.3;color:var(--dim)}
+#run .note,#run h3,.run small{overflow-wrap:anywhere}
+#over #again{grid-column:1/-1}
+#over #overStats,#over #overRun{padding:0 6px}
+@media(max-width:480px){#log #versus :is(th,td){font-size:13px;padding:10px 2px}}
 #over{gap:8px;grid-template-columns:1fr 1fr}
 #over:not([hidden]){display:grid}
 </style>
@@ -257,8 +279,16 @@ legend,label{padding:0;margin-bottom:6px;font-weight:600}
   <div class="top"><h2 id="logT">Historia</h2><button id="logX">Zamknij</button></div>
   <p id="logNone">Nie ma jeszcze żadnego zakończonego meczu. Mecze i statystyki graczy zapiszą się tu same po ostatnim rzucie.</p>
   <div id="logTabs" class="tabs"><button data-tab="games">Mecze</button><button data-tab="stats">Statystyki</button></div>
+  <div id="one">
+    <button id="oneBack">Wróć do listy meczów</button>
+    <h3 id="oneT"></h3><small id="oneAt" class="note"></small>
+    <ul id="onePs"></ul>
+    <div id="oneTabs" class="tabs"><button data-tab="run">Przebieg</button><button data-tab="stats">Statystyki</button></div>
+    <div id="run"></div>
+  </div>
   <div id="tabStats">
-    <div class="pick"><label>Gracz<select id="selWho"></select></label><label>Gra<select id="selMode"></select></label></div>
+    <div id="vsBox"><h3>Porównanie</h3><table id="versus"></table></div>
+    <div class="pick"><label>Gracz<select id="selWho"></select></label><label id="modeBox">Gra<select id="selMode"></select></label></div>
     <dl id="tiles"></dl>
     <h3>Najczęściej trafiane pola</h3>
     <div id="heatBox">
@@ -268,9 +298,9 @@ legend,label{padding:0;margin-bottom:6px;font-weight:600}
       <details id="fields"><summary>Lista wszystkich pól</summary><table><thead><tr><th>Pole</th><th>Trafienia</th><th>Udział</th></tr></thead><tbody id="fieldRows"></tbody></table></details>
     </div>
     <p class="note" id="heatNote"></p>
-    <h3>Porównanie graczy we wszystkich grach</h3>
+    <div id="cmpBox"><h3>Porównanie graczy we wszystkich grach</h3>
     <table><thead><tr><th>Gracz</th><th>Wygrane</th><th>Średnia X01</th><th>Najlepsza tura</th><th>180</th></tr></thead><tbody id="stats"></tbody></table>
-    <p class="note">Gracze są rozpoznawani po imieniu. Gry w pojedynkę nie liczą się do wygranych. Najlepsza tura i 180 pochodzą z X01 i gry na punkty.</p>
+    <p class="note">Gracze są rozpoznawani po imieniu. Gry w pojedynkę nie liczą się do wygranych. Najlepsza tura i 180 pochodzą z X01 i gry na punkty.</p></div>
   </div>
   <div id="tabGames">
     <h3 id="count"></h3>
@@ -426,12 +456,14 @@ const defName=i=>{const b=cfg.bots[i];if(!b)return'Gracz '+(i+1);
 
 /* gra */
 const fresh=()=>{
-  const nums=[...NUM].sort(()=>Math.random()-.5);
+  // przy odtwarzaniu meczu z historii pola killerów są takie, jak wtedy wylosowano
+  const nums=script?.shift()||[...NUM].sort(()=>Math.random()-.5);
+  if(m.mode==='killer')m.deal=[...(m.deal||[]),nums.slice(0,m.ps.length)];
   m.round=1;m.ps.forEach((p,i)=>{p.s=m.mode==='x01'?m.start:m.mode==='killer'?3:m.mode==='clock'?1:0;
     p.mk=[0,0,0,0,0,0,0];p.num=nums[i];p.kill=0});
 };
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const newMatch=()=>{m={id:uid(),order:cfg.order,mode:cfg.mode,start:cfg.start,dbl:cfg.dbl,rounds:cfg.mode==='shanghai'?7:cfg.rounds,zone:cfg.zone,legs:cfg.legs,cur:0,first:0,darts:[],prev:[],won:0,
+const newMatch=()=>{m={id:uid(),order:cfg.order,mode:cfg.mode,start:cfg.start,dbl:cfg.dbl,rounds:cfg.mode==='shanghai'?7:cfg.rounds,zone:cfg.zone,legs:cfg.legs,begin:0,cur:0,first:0,darts:[],prev:[],won:0,
   ps:Array.from({length:cfg.n},(_,i)=>({name:(cfg.names[i]||'').trim()||defName(i),bot:botAvg(i),legs:0,pts:0,thrown:0,last:''}))};fresh()};
 const norm=x=>{if(x&&!x.mode){x.mode='x01';x.round=1}return x};
 // pole i mnożnik z oznaczenia rzutu
@@ -449,7 +481,7 @@ function next(){
 function newLeg(){m.prev=m.darts;m.darts=[];m.first=(m.first+1)%m.ps.length;m.cur=m.first;fresh()}
 function win(i,why=''){
   const p=m.ps[i];p.legs++;
-  if(p.legs>=m.legs){if(i!==m.cur){m.prev=m.darts;m.darts=[];m.cur=i}m.won=1;record(i);note=why+(m.ps.length>1?'Wygrywa mecz!':'Koniec gry!')}
+  if(p.legs>=m.legs){if(i!==m.cur){m.prev=m.darts;m.darts=[];m.cur=i}m.won=1;if(!script)record(i);note=why+(m.ps.length>1?'Wygrywa mecz!':'Koniec gry!')}
   else{note=`${why}Leg wygrywa ${p.name}.`;newLeg()}
 }
 // Zasady: każda zwraca 'win', 'bust', 'end' (koniec tury) albo nic; d.g to punkty zdobyte rzutem
@@ -473,29 +505,36 @@ const PLAY={
     q.s--;note=q.s?`${q.name} traci życie.`:`${q.name} odpada.`;
     if(alive().length===1)return'last';if(p.s<=0)return'end'}
 };
-function hit(h,x,y){
-  if(!live())return;
-  hist.push(JSON.stringify(m));if(hist.length>400)hist.shift();
-  const p=m.ps[m.cur],d={...h,x,y},won=m.ps.reduce((a,q)=>a+q.legs,0);note='';
-  m.darts.push(d);p.thrown++;if(!p.bot)m.hum=(m.hum||0)+1;
-  thr.push(m.cur*100+(x==null?0:codeAt(x,y)));
+// jeden rzut według zasad; zwraca, co się stało, zanim zaczęła się następna tura
+function step(d){
+  const p=m.ps[m.cur],legs=()=>m.ps.reduce((a,q)=>a+q.legs,0),won=legs();note='';
+  m.darts.push(d);p.thrown++;
   const res=PLAY[m.mode](p,d,...field(d.t)), sum=total(), txt=m.darts.map(d=>d.t).join(', ');
   p.last=txt+(pointy()?' = '+sum:'');
   if((m.mode==='x01'||m.mode==='high')&&res!=='bust'&&(res==='win'||m.darts.length===3)){p.top=Math.max(p.top||0,sum);if(sum===180)p.max=(p.max||0)+1}
-  if(res==='bust'){p.s+=sum;p.pts-=sum;p.last=txt+' (fura)';note=`Fura! ${p.name} zostaje na ${p.s}.`;next()}
+  if(res==='bust'){p.s+=sum;p.pts-=sum}
+  const o={res,sum,s:p.s,closed:p.mk.filter(x=>x===3).length,say:note.trim()};
+  if(res==='bust'){p.last=txt+' (fura)';note=`Fura! ${p.name} zostaje na ${p.s}.`;next()}
   else if(res==='win')win(m.cur,note);
   else if(res==='last')win(m.ps.findIndex(q=>q.s>0),note+' ');
   else if(res==='end')next();
   else if(m.darts.length===3){
     if(byRounds()&&m.round>=m.rounds&&(m.cur+1)%m.ps.length===m.first){
       const top=Math.max(...m.ps.map(q=>q.s)),best=m.ps.filter(q=>q.s===top);
-      if(best.length>1){note=`Remis ${top}:${top}. Gracie dogrywkę od nowa.`;newLeg()}
+      if(best.length>1){note=`Remis ${top}:${top}. Gracie dogrywkę od nowa.`;o.tie=true;newLeg()}
       else win(m.ps.indexOf(best[0]),`${best[0].name}: ${top} pkt. `);
     }else{if(pointy())note=`${p.name}: ${sum} pkt.`;next()}
   }
-  const k=field(d.t)[1];
+  o.leg=legs()>won;return o;
+}
+function hit(h,x,y){
+  if(!live())return;
+  hist.push(JSON.stringify(m));if(hist.length>400)hist.shift();
+  const p=m.ps[m.cur];if(!p.bot)m.hum=(m.hum||0)+1;
+  thr.push(m.cur*100+(x==null?0:codeAt(x,y)));
+  const o=step({...h,x,y});
   // rzuty bota słychać, ale telefon przy nich nie wibruje
-  fx(m.won?'match':m.ps.reduce((a,q)=>a+q.legs,0)>won?'leg':res==='bust'?'bust':sum===180&&(m.mode==='x01'||m.mode==='high')?'max':['miss','hit','dbl','tri'][k],!p.bot);
+  fx(m.won?'match':o.leg?'leg':o.res==='bust'?'bust':o.sum===180&&(m.mode==='x01'||m.mode==='high')?'max':['miss','hit','dbl','tri'][field(h.t)[1]],!p.bot);
   draw();
 }
 // cofa do ostatniego rzutu człowieka, razem z późniejszymi rzutami botów
@@ -507,18 +546,21 @@ function undo(){if(!canUndo())return;if(m.won)putLog(getLog().filter(r=>r.id!==m
 const LOG='dart-historia';
 let page=20;
 const getLog=()=>{try{const l=JSON.parse(localStorage.getItem(LOG));return Array.isArray(l)?l:[]}catch{return[]}};
-// gdy brakuje miejsca, najstarsze mecze tracą zapis pól, ale zostają w historii
+// gdy brakuje miejsca, najstarsze mecze tracą zapis pól i przebieg, ale zostają w historii
 const putLog=l=>{for(const keep of[1000,300,50,0])try{
-  localStorage.setItem(LOG,JSON.stringify(l.slice(0,1000).map((r,i)=>i<keep?r:{...r,ps:r.ps.map(({hits,...q})=>q)})));return}catch{}};
+  localStorage.setItem(LOG,JSON.stringify(l.slice(0,1000).map(({seq,deal,...r},i)=>i<keep?{...r,seq,deal}:{...r,ps:r.ps.map(({hits,...q})=>q)})));return}catch{}};
 // Rzuty bieżącego meczu: numer gracza * 100 + kod pola, -1 to rzut z wersji bez zapisu pól.
 // Kody: 0 pudło, 1–20 pojedyncze przy środku, 21–40 potrójne, 41–60 pojedyncze na zewnątrz, 61–80 podwójne, 81 zewnętrzny środek, 82 środek
 const code=(i,g)=>g===6?0:g===0?82:g===1?81:(g-2)*20+NUM[i];
 const codeAt=(x,y)=>{const a=at(x,y);return a?code(a.i,a.g):0};
+const dart=c=>c===0?{t:'0',v:0}:c>80?make(0,82-c):make(NUM.indexOf((c-1)%20+1),Math.floor((c-1)/20)+2);
 const fitThr=()=>{const n=m?m.ps.reduce((a,p)=>a+p.thrown,0):0;while(thr.length<n)thr.push(-1);thr.length=n};
 const hitsOf=i=>{const h={};for(const t of thr)if(t>=0&&Math.floor(t/100)===i)h[t%100]=(h[t%100]||0)+1;return h};
 function record(i){
   m.id||=uid();
   putLog([{id:m.id,at:Date.now(),mode:m.mode,order:m.order,start:m.start,rounds:m.rounds,legs:m.legs,win:i,
+    // kolejne rzuty i to, czego trzeba, żeby odtworzyć z nich cały mecz
+    ...(m.begin!=null&&thr.every(t=>t>=0)?{dbl:m.dbl,zone:m.zone,begin:m.begin,deal:m.deal,seq:thr.map(t=>t%100)}:{}),
     ps:m.ps.map((p,i)=>({name:p.name,bot:p.bot?1:0,s:p.s,legs:p.legs,pts:p.pts,thrown:p.thrown,top:p.top||0,max:p.max||0,hits:hitsOf(i)}))},...getLog()]);
 }
 const avg=(pts,n)=>n?(pts*3/n).toFixed(1).replace('.',','):'–';
@@ -528,11 +570,50 @@ function score(r,q){
 }
 const keyOf=n=>n.toLocaleLowerCase('pl');
 const isBot=q=>q.bot??/^Bot (poziom|śr\.) /.test(q.name);
-// sumy dla każdego gracza; mode ogranicza je do jednej gry
-function sums(l,mode=''){
+/* przebieg meczu z historii: te same zasady gry liczą zapisane rzuty jeszcze raz */
+let script=null;
+function replay(r){
+  if(!r.seq)return null;
+  const keep=[m,note,script],turns=[];let t=null,leg=1;
+  try{
+    script=(r.deal||[]).map(x=>[...x]);
+    m={mode:r.mode,order:r.order,start:r.start,dbl:r.dbl,rounds:r.rounds,zone:r.zone,legs:r.legs,cur:r.begin,first:r.begin,darts:[],prev:[],won:0,
+      ps:r.ps.map(q=>({name:q.name,legs:0,pts:0,thrown:0}))};
+    fresh();
+    for(const c of r.seq){
+      if(m.won)return null;
+      if(!t)turns.push(t={leg,round:m.round,i:m.cur,d:[],say:[]});
+      const d=dart(c),was=m.ps.map(q=>q.legs),o=step(d);
+      t.d.push(d.t);if(o.say)t.say.push(o.say);
+      Object.assign(t,{sum:o.sum,s:o.s,closed:o.closed,bust:o.res==='bust'});
+      if(o.leg)t.win=m.ps.findIndex((q,i)=>q.legs>was[i]);
+      if(o.tie)t.tie=true;
+      if(m.won||!m.darts.length)t=null;
+      if(o.leg||o.tie)leg++;
+    }
+    return m.won&&m.ps[r.win].legs===r.legs?turns:null;
+  }catch{return null}finally{[m,note,script]=keep}
+}
+function drawRun(r){
+  const turns=replay(r);
+  if(!turns){$('run').innerHTML='<p class="note">Ten mecz nie ma zapisanego przebiegu, bo zaczął się w starszej wersji aplikacji. Nowe mecze zapisują go same.</p>';return}
+  const sum=r.mode!=='clock'&&r.mode!=='killer',many=turns[turns.length-1].leg>1,solo=r.ps.length===1;
+  let html='<p class="note">T to pole potrójne, D podwójne, 50 środek, a 0 pudło.</p>';
+  for(let n=1;n<=turns[turns.length-1].leg;n++){
+    const l=turns.filter(t=>t.leg===n),end=l[l.length-1];
+    if(many)html+=`<h3>${r.legs>1?'Leg':'Podejście'} ${n}: ${end.tie?'remis, dogrywka':'wygrywa '+esc(r.ps[end.win].name)}</h3>`;
+    if(r.mode==='killer')html+=`<p class="note">Wylosowane pola: ${r.ps.map((q,i)=>`${esc(q.name)} ${r.zone?'D':''}${r.deal[n-1][i]}`).join(', ')}.</p>`;
+    html+=`<table class="run${solo?' solo':''}"><thead><tr><th>Runda</th>${solo?'':'<th>Gracz</th>'}<th>Rzuty</th>${sum?'<th>Suma</th>':''}<th>${{x01:'Zostało',clock:'Cel',killer:'Życia'}[r.mode]||'Punkty'}</th></tr></thead><tbody>`+
+      l.map((t,k)=>{const first=!k||l[k-1].round!==t.round,more=[...(t.bust?['fura']:[]),...(r.mode==='cricket'?[`zamknięte: ${t.closed} z 7`]:[]),...t.say];
+        return`<tr class="${first?'r':''} ${t.win===t.i?'w':''}"><td>${first?t.round:''}</td>${solo?'':`<td>${esc(r.ps[t.i].name)}</td>`}<td>${t.d.join(' &nbsp;')}${more.length?`<small>${esc(more.join(' '))}</small>`:''}</td>${sum?`<td>${t.bust?'–':t.sum}</td>`:''}<td>${r.mode==='clock'?(t.s>21?'koniec':goal(clk(r,t.s))):t.s}</td></tr>`}).join('')+'</tbody></table>';
+  }
+  $('run').innerHTML=html;
+}
+// sumy dla każdego gracza; mode ogranicza je do jednej gry, a single liczy osobno graczy o tym samym imieniu w jednym meczu
+function sums(l,mode='',single=false){
   const by=new Map();
   for(const r of l)if(!mode||r.mode===mode)r.ps.forEach((q,i)=>{
-    const k=keyOf(q.name);
+    const k=single?'#'+i:keyOf(q.name);
     if(!by.has(k))by.set(k,{key:k,name:q.name,bot:isBot(q),n:0,w:0,pts:0,thrown:0,top:0,max:0,all:0,games:new Set(),withHits:new Set(),modes:new Set(),hits:{},seen:0});
     const s=by.get(k);
     if(r.ps.length>1){s.n++;if(i===r.win)s.w++}
@@ -545,7 +626,7 @@ function sums(l,mode=''){
 }
 
 /* statystyki jednego gracza i tarcza z najczęstszymi trafieniami */
-let tab='games',who='',only='',spotOn=null,heat=null;
+let tab='games',who='',only='',spotOn=null,heat=null,one=null,oneTab='run',oneWho='',listTop=0;
 const plural=(n,a,b,c)=>n===1?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c;
 const share=(n,all)=>all?(n*100/all).toFixed(1).replace('.',',')+'%':'–';
 const codeName=c=>{const n=(c-1)%20+1;return c===0?'Pudło':c===82?'Środek (50)':c===81?'Zewnętrzny środek (25)':c>60?`Podwójna ${n}`:c>40?`Pojedyncza ${n}, na zewnątrz`:c>20?`Potrójna ${n}`:`Pojedyncza ${n}, przy środku`};
@@ -559,17 +640,27 @@ function heatPick(c){
   const n=c==null?0:heat.hits[c]||0;
   $('heatSay').textContent=c==null?'Dotknij pola, żeby zobaczyć liczbę trafień.':`${codeName(c)}: ${n} ${plural(n,'rzut','rzuty','rzutów')} (${share(n,heat.seen)})`;
 }
-function drawStats(l){
-  const people=[...sums(l).values()].sort((a,b)=>a.bot-b.bot||b.games.size-a.games.size||a.name.localeCompare(b.name,'pl'));
-  const me=people.find(p=>p.key===who)||people[0];who=me.key;
+const part=(s,a,b)=>{let n=0;for(const c in s.hits)if(+c>=a&&+c<=b)n+=s.hits[c];return share(n,s.seen)};
+// r to jeden mecz z historii; bez niego statystyki obejmują wszystkie mecze
+function drawStats(r){
+  const l=r?[r]:getLog(),people=[...sums(l,'',!!r).values()];
+  if(!r)people.sort((a,b)=>a.bot-b.bot||b.games.size-a.games.size||a.name.localeCompare(b.name,'pl'));
+  const me=people.find(p=>p.key===(r?oneWho:who))||people[0];
+  if(r)oneWho=me.key;else who=me.key;
   if(!me.modes.has(only))only='';
-  const s=heat=sums(l,only).get(who),pc=(a,b)=>{let n=0;for(const c in s.hits)if(+c>=a&&+c<=b)n+=s.hits[c];return share(n,s.seen)};
+  const game=r?r.mode:only,by=sums(l,game,!!r),s=heat=by.get(me.key),pc=(a,b)=>part(s,a,b);
+  $('modeBox').hidden=$('cmpBox').hidden=!!r;$('vsBox').hidden=!r||r.ps.length<2;
+  if(r){
+    const pts=r.mode==='x01'||r.mode==='high';
+    const cols=[...(pts?[['Średnia',q=>avg(q.pts,q.thrown)],['Najl. tura',q=>q.top||'–']]:[['Rzuty',q=>q.all]]),['Potrójne',q=>part(q,21,40)],['Podwójne',q=>part(q,61,80)],['Pudła',q=>part(q,0,0)]];
+    $('versus').innerHTML=`<thead><tr><th>Gracz</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${[...by.values()].map(q=>`<tr><td>${esc(q.name)}</td>${cols.map(c=>`<td>${c[1](q)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  }
   const option=(v,t,on)=>`<option value="${esc(v)}"${on?' selected':''}>${esc(t)}</option>`;
-  $('selWho').innerHTML=people.map(p=>option(p.key,p.name,p.key===who)).join('');
+  $('selWho').innerHTML=people.map(p=>option(p.key,p.name,p===me)).join('');
   $('selMode').innerHTML=option('','Wszystkie',!only)+OPT.mode.filter(k=>me.modes.has(k)).map(k=>option(k,MODES[k].t,k===only)).join('');
-  const points=!only||only==='x01'||only==='high';
-  $('tiles').innerHTML=[['Wygrane',s.n?`${s.w} z ${s.n}`:'–'],['Rzuty',s.all],
-    ...(points?[[only==='high'?'Średnia':'Średnia X01',avg(s.pts,s.thrown)],['Najlepsza tura',s.top||'–'],['180',s.max]]:[]),
+  const points=!game||game==='x01'||game==='high';
+  $('tiles').innerHTML=[r?['Wygrane legi',r.ps[+me.key.slice(1)].legs]:['Wygrane',s.n?`${s.w} z ${s.n}`:'–'],['Rzuty',s.all],
+    ...(points?[[game==='high'?'Średnia':'Średnia X01',avg(s.pts,s.thrown)],['Najlepsza tura',s.top||'–'],['180',s.max]]:[]),
     ['Potrójne',pc(21,40)],['Podwójne',pc(61,80)],['Pudła',pc(0,0)]].map(([t,v])=>`<div><dt>${t}</dt><dd class="num">${v}</dd></div>`).join('');
   const rows=Object.entries(s.hits).map(([c,n])=>[+c,n]).sort((a,b)=>b[1]-a[1]||b[0]-a[0]),on=rows.filter(r=>r[0]),max=on[0]?.[1]||0;
   $('heatBox').hidden=!s.seen;
@@ -581,20 +672,27 @@ function drawStats(l){
   $('scale').children[1].style.background=`linear-gradient(90deg,${RAMP})`;
   $('fieldRows').innerHTML=rows.map(([c,n])=>`<tr><td>${codeName(c)}</td><td>${n}</td><td>${share(n,s.seen)}</td></tr>`).join('');
   const all=s.games.size,kept=s.withHits.size;
-  $('heatNote').textContent=!kept?'Te mecze były zagrane, zanim aplikacja zaczęła zapisywać trafione pola. Tarcza pojawi się po następnym zakończonym meczu.':
+  $('heatNote').textContent=!kept&&r?'Ten mecz był zagrany, zanim aplikacja zaczęła zapisywać trafione pola.':!kept?'Te mecze były zagrane, zanim aplikacja zaczęła zapisywać trafione pola. Tarcza pojawi się po następnym zakończonym meczu.':
     kept<all?`Tarcza i procenty obejmują mecze z zapisanymi polami: ${kept} z ${all}.`:'';
   $('heatNote').hidden=kept===all;
   heatPick(on[0]?.[0]??null);
 }
+const gameName=r=>`${MODES[r.mode].t}${r.mode==='x01'?' od '+r.start:r.mode==='high'?', rundy: '+r.rounds:r.mode==='clock'?' '+TXT.order(r.order||'num'):''}${r.legs>1?`, do ${r.legs} legów`:''}`;
+const gameTime=r=>new Date(r.at).toLocaleString('pl-PL',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const gamePs=r=>r.ps.map((q,i)=>`<li class="${i===r.win&&r.ps.length>1?'w':''}">${esc(q.name)}${i===r.win&&r.ps.length>1?' wygrywa':''} (${score(r,q)})</li>`).join('');
 function drawLog(){
-  const l=getLog(),by=sums(l);
-  $('logNone').hidden=l.length>0;$('logTabs').hidden=!l.length;
-  $('tabGames').hidden=!l.length||tab!=='games';$('tabStats').hidden=!l.length||tab!=='stats';
-  for(const b of $('logTabs').children)b.setAttribute('aria-pressed',b.dataset.tab===tab);
-  if(l.length)drawStats(l);
+  const l=getLog(),by=sums(l),r=one&&l.find(x=>x.id===one);
+  $('logT').textContent=r?'Mecz':'Historia';$('one').hidden=!r;
+  $('logNone').hidden=l.length>0;$('logTabs').hidden=!l.length||!!r;
+  $('tabGames').hidden=!l.length||!!r||tab!=='games';$('tabStats').hidden=!l.length||(r?oneTab:tab)!=='stats';
+  for(const[box,on]of[['logTabs',tab],['oneTabs',oneTab]])for(const b of $(box).children)b.setAttribute('aria-pressed',b.dataset.tab===on);
+  if(r){$('oneT').textContent=gameName(r);$('oneAt').textContent=gameTime(r);$('onePs').innerHTML=gamePs(r);
+    $('run').hidden=oneTab!=='run';if(oneTab==='run')drawRun(r);else drawStats(r);return}
+  one=null;
+  if(l.length)drawStats();
   $('stats').innerHTML=[...by.values()].sort((a,b)=>b.w-a.w||a.n-b.n).map(s=>`<tr><td><button data-who="${esc(s.key)}">${esc(s.name)}</button></td><td>${s.n?`${s.w} z ${s.n}`:'–'}</td><td>${avg(s.pts,s.thrown)}</td><td>${s.top||'–'}</td><td>${s.max}</td></tr>`).join('');
   $('count').textContent=`Rozegrane mecze: ${l.length}`;
-  $('games').innerHTML=l.slice(0,page).map(r=>`<div class="g"><div><b>${MODES[r.mode].t}${r.mode==='x01'?' od '+r.start:r.mode==='high'?', rundy: '+r.rounds:r.mode==='clock'?' '+TXT.order(r.order||'num'):''}${r.legs>1?`, do ${r.legs} legów`:''}</b><br><small>${new Date(r.at).toLocaleString('pl-PL',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})}</small><ul>${r.ps.map((q,i)=>`<li class="${i===r.win&&r.ps.length>1?'w':''}">${esc(q.name)}${i===r.win&&r.ps.length>1?' wygrywa':''} (${score(r,q)})</li>`).join('')}</ul></div><button data-del="${esc(r.id)}" aria-label="Usuń mecz z historii">Usuń</button></div>`).join('');
+  $('games').innerHTML=l.slice(0,page).map(r=>`<div class="g"><div><b>${gameName(r)}</b><br><small>${gameTime(r)}</small><ul>${gamePs(r)}</ul></div><div class="btns"><button data-open="${esc(r.id)}">Szczegóły</button><button data-del="${esc(r.id)}" aria-label="Usuń mecz z historii">Usuń</button></div></div>`).join('');
   $('more').hidden=l.length<=page;
   $('wipe').textContent='Wyczyść całą historię';delete $('wipe').dataset.sure;
 }
@@ -679,12 +777,17 @@ for(const i of['snd','vib'])$(i).onclick=()=>{cfg[i]=cfg[i]?0:1;
   if(!cfg[i]){if(i==='vib')navigator.vibrate?.(0);return}
   if(i==='snd'){wake();if(ac)FX.tri[0]()}else navigator.vibrate?.(FX.tri[1])};
 const openLog=()=>{page=20;drawLog();$('log').showModal();$('log').scrollTop=0};
-$('logBtn').onclick=openLog;
-$('overStats').onclick=()=>{const p=m.ps[m.cur].bot?m.ps.find(q=>!q.bot)||m.ps[m.cur]:m.ps[m.cur];tab='stats';who=keyOf(p.name);only='';openLog()};
+$('logBtn').onclick=()=>{one=null;openLog()};
+const openOne=id=>{const r=getLog().find(x=>x.id===id);if(!r)return;one=id;oneTab='run';oneWho='#'+r.win};
+$('overRun').onclick=()=>{openOne(m.id);openLog()};
+$('oneBack').onclick=()=>{one=null;tab='games';drawLog();$('log').scrollTop=listTop};
+$('oneTabs').onclick=e=>{const t=e.target.dataset.tab;if(t){oneTab=t;drawLog()}};
+const redraw=()=>drawStats(one?getLog().find(x=>x.id===one):undefined);
+$('overStats').onclick=()=>{const p=m.ps[m.cur].bot?m.ps.find(q=>!q.bot)||m.ps[m.cur]:m.ps[m.cur];tab='stats';one=null;who=keyOf(p.name);only='';openLog()};
 $('logTabs').onclick=e=>{const t=e.target.dataset.tab;if(t){tab=t;drawLog();$('log').scrollTop=0}};
-$('selWho').onchange=e=>{who=e.target.value;drawStats(getLog())};
-$('selMode').onchange=e=>{only=e.target.value;drawStats(getLog())};
-$('stats').onclick=e=>{const b=e.target.closest('[data-who]');if(b){who=b.dataset.who;only='';drawStats(getLog());$('log').scrollTop=0;$('selWho').focus({preventScroll:true})}};
+$('selWho').onchange=e=>{if(one)oneWho=e.target.value;else who=e.target.value;redraw()};
+$('selMode').onchange=e=>{only=e.target.value;redraw()};
+$('stats').onclick=e=>{const b=e.target.closest('[data-who]');if(b){who=b.dataset.who;only='';redraw();$('log').scrollTop=0;$('selWho').focus({preventScroll:true})}};
 // dotknięcie albo wskazanie myszą pokazuje liczbę trafień w pole
 const heatAt=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('heat').getScreenCTM().inverse()),a=at(p.x,p.y),c=a?code(a.i,a.g):null;if(c!==null&&c!==spotOn)heatPick(c)};
 $('heat').onclick=heatAt;
@@ -696,12 +799,13 @@ $('setX').onclick=()=>$('set').close();
 $('set').onclick=e=>{const r=$('set').getBoundingClientRect();if(e.target===$('set')&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))$('set').close()};
 $('more').onclick=()=>{page+=20;drawLog()};
 $('wipe').onclick=e=>{if(sure(e.currentTarget)){putLog([]);drawLog()}};
-$('games').onclick=e=>{const b=e.target.closest('[data-del]');if(b&&sure(b)){putLog(getLog().filter(r=>r.id!==b.dataset.del));drawLog()}};
+$('games').onclick=e=>{const go=e.target.closest('[data-open]');if(go){listTop=$('log').scrollTop;openOne(go.dataset.open);drawLog();$('log').scrollTop=0;return}
+  const b=e.target.closest('[data-del]');if(b&&sure(b)){putLog(getLog().filter(r=>r.id!==b.dataset.del));drawLog()}};
 $('newBtn').onclick=()=>{setup=true;draw();scrollTo(0,0)};
 $('back').onclick=()=>{setup=false;draw()};
 const begin=()=>{newMatch();hist=[];thr=[];note='';setup=false;draw();scrollTo(0,0)};
 $('go').onclick=begin;
-$('again').onclick=()=>{const f=(m.first+1)%m.ps.length;m={...m,id:uid(),cur:f,first:f,hum:0,darts:[],prev:[],won:0,ps:m.ps.map(p=>({name:p.name,bot:p.bot,legs:0,pts:0,thrown:0,last:''}))};fresh();hist=[];thr=[];note='';draw()};
+$('again').onclick=()=>{const f=(m.first+1)%m.ps.length;m={...m,id:uid(),begin:f,deal:[],cur:f,first:f,hum:0,darts:[],prev:[],won:0,ps:m.ps.map(p=>({name:p.name,bot:p.bot,legs:0,pts:0,thrown:0,last:''}))};fresh();hist=[];thr=[];note='';draw()};
 document.querySelectorAll('.opts').forEach(o=>o.onclick=e=>{const b=e.target.closest('button');if(b){cfg[o.dataset.k]=OPT[o.dataset.k][b.dataset.i];if(cfg.mode==='killer'&&cfg.n<2)cfg.n=2;draw()}});
 $('names').addEventListener('input',e=>{const{f,i}=e.target.dataset;cfg[f][+i]=e.target.value;
   if(f==='bots'){$('names').innerHTML='';draw();$('bot'+i).focus()}else save()});
